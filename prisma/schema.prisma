@@ -1,0 +1,42 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id           String        @id(map: "pk_accounts") @db.Uuid
+  email        String        @unique(map: "ux_accounts_email") @db.VarChar(256)
+  passwordHash String        @map("password_hash") @db.VarChar(512)
+  createdAtUtc DateTime      @default(now()) @map("created_at_utc") @db.Timestamptz(6)
+  authSessions AuthSession[]
+
+  @@map("accounts")
+}
+
+model AuthSession {
+  id                       String    @id(map: "pk_auth_sessions") @db.Uuid
+  accountId                String    @map("account_id") @db.Uuid
+  refreshTokenHash         String    @unique(map: "ux_auth_sessions_refresh_token_hash") @map("refresh_token_hash") @db.VarChar(128)
+  createdAtUtc             DateTime  @map("created_at_utc") @db.Timestamptz(6)
+  refreshTokenExpiresAtUtc DateTime  @map("refresh_token_expires_at_utc") @db.Timestamptz(6)
+  absoluteExpiresAtUtc     DateTime  @map("absolute_expires_at_utc") @db.Timestamptz(6)
+  revokedAtUtc             DateTime? @map("revoked_at_utc") @db.Timestamptz(6)
+  country                  String?   @db.VarChar(100)
+  countryCode              String?   @map("country_code") @db.VarChar(2)
+  state                    String?   @db.VarChar(100)
+  stateCode                String?   @map("state_code") @db.VarChar(10)
+  city                     String?   @db.VarChar(150)
+  browser                  String?   @db.VarChar(100)
+  browserVersion           String?   @map("browser_version") @db.VarChar(50)
+  operatingSystem          String?   @map("operating_system") @db.VarChar(100)
+  operatingSystemVersion   String?   @map("operating_system_version") @db.VarChar(50)
+  deviceType               String?   @map("device_type") @db.VarChar(50)
+  account                  Account   @relation(fields: [accountId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_auth_sessions_accounts")
+
+  @@index([accountId], map: "ix_auth_sessions_account_id")
+  @@map("auth_sessions")
+}
