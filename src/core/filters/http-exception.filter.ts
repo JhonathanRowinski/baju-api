@@ -1,4 +1,3 @@
-
 import {
   ArgumentsHost,
   Catch,
@@ -12,14 +11,15 @@ import type { Request, Response } from 'express';
 import type { ErrorResponseDto } from '../dtos/error-response.dto';
 import { AppException } from '../exceptions/app.exception';
 
+/** Mensagens públicas usadas quando a exceção não fornece texto próprio. */
 const DEFAULT_MESSAGES: Partial<Record<number, string>> = {
   400: 'Não foi possível processar a solicitação.',
-  401: 'É necessário autenticar-se para continuar.',
+  401: 'Não foi possível autenticar a requisição.',
   403: 'Você não possui permissão para realizar esta operação.',
   404: 'O recurso solicitado não foi encontrado.',
   405: 'Esta operação não é permitida.',
   408: 'O tempo limite da requisição foi excedido.',
-  409: 'A operação gerou um conflito com os dados existentes.',
+  409: 'A operação gerou um conflito com dados existentes.',
   413: 'O conteúdo enviado excede o tamanho permitido.',
   415: 'O formato do conteúdo enviado não é suportado.',
   422: 'Não foi possível processar os dados informados.',
@@ -31,6 +31,7 @@ const DEFAULT_MESSAGES: Partial<Record<number, string>> = {
   504: 'O tempo limite da operação foi excedido.',
 };
 
+/** Associa erros conhecidos do parser aos status aceitos pelo filtro. */
 const PARSER_STATUSES: Partial<Record<string, number>> = {
   'entity.parse.failed': 400,
   'request.aborted': 400,
@@ -42,21 +43,25 @@ const PARSER_STATUSES: Partial<Record<string, number>> = {
 };
 
 /**
- * Centraliza o tratamento das exceções HTTP, padronizando as respostas
- * públicas e registrando as falhas para diagnóstico interno.
+ * Padroniza as respostas de erro da API e limita as informações registradas sobre cada
+ * falha.
+ *
+ * Preserva os códigos específicos de AppException para que o cliente diferencie falhas de
+ * login, acesso, renovação e CSRF.
  */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
 
   /**
-   * Intercepta e registra a exceção antes de compor a resposta HTTP.
+   * Registra a falha e envia o contrato público se os cabeçalhos ainda não tiverem sido
+   * enviados. Caso contrário, apenas encerra a resposta pendente.
    *
-   * Preserva as mensagens das AppExceptions e utiliza mensagens genéricas
-   * para as demais falhas, evitando expor detalhes internos ao cliente.
+   * Exceções sem conteúdo público explícito recebem um código derivado do status. Um 401
+   * genérico não identifica qual credencial foi rejeitada.
    *
-   * @param exception Exceção interceptada durante a requisição.
-   * @param host Contexto HTTP associado à exceção.
+   * @param exception Falha capturada durante a requisição.
+   * @param host Contexto que fornece a requisição e a resposta HTTP.
    */
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
@@ -78,13 +83,16 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     const body: ErrorResponseDto = {
       statusCode,
-      message: DEFAULT_MESSAGES[statusCode] ?? 'Não foi possível concluir a operação.',
+      code: `HTTP_${statusCode}`,
+      message:
+        DEFAULT_MESSAGES[statusCode] ?? 'Não foi possível concluir a operação.',
       detail: null,
     };
 
     if (knownStatus !== undefined && exception instanceof AppException) {
       const publicBody = exception.getResponse() as ErrorResponseDto;
 
+      body.code = publicBody.code;
       body.message = publicBody.message;
       body.detail = publicBody.detail;
     }
@@ -99,6 +107,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
    * considerando somente códigos de erro entre 400 e 599.
    *
    * @param exception Exceção interceptada pelo filtro.
+   *
    * @returns Status HTTP válido ou undefined caso não seja identificado.
    */
   private getStatus(exception: unknown): number | undefined {
@@ -129,21 +138,14 @@ export class HttpExceptionFilter implements ExceptionFilter {
   }
 
   /**
-   * Registra o contexto HTTP e as informações da exceção para diagnóstico.
+   * Registra método, padrão da rota e status. Nas falhas de servidor, acrescenta o tipo do
+   * erro sem incluir mensagens internas, cookies ou credenciais.
    *
-   * Falhas do cliente são registradas em nível de debug. Falhas internas
-   * incluem a mensagem e o stack trace da exceção e de sua causa original,
-   * quando disponível.
-   *
-   * @param statusCode Código HTTP associado à falha.
-   * @param exception Exceção original interceptada pelo filtro.
-   * @param request Requisição associada à falha.
+   * @param statusCode Status usado para selecionar o nível de registro.
+   * @param exception Falha cujo tipo pode auxiliar o diagnóstico.
+   * @param request Requisição que fornece o método e o padrão da rota.
    */
-  private log(
-    statusCode: number,
-    exception: unknown,
-    request: Request,
-  ): void {
+  private log(statusCode: number, exception: unknown, request: Request): void {
     const route: unknown = request.route?.path;
     const path = typeof route === 'string' ? route : 'Rota não identificada';
     const context = `${request.method} ${path} - HTTP ${statusCode}`;
@@ -153,21 +155,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    if (!(exception instanceof Error)) {
-      this.logger.error(`${context}: Erro interno não identificado.`);
-      return;
-    }
-
-    this.logger.error(
-      `${context}: ${exception.message}`,
-      exception.stack,
-    );
-
-    if (exception.cause instanceof Error) {
-      this.logger.error(
-        `Erro inicial: ${exception.cause.message}`,
-        exception.cause.stack,
-      );
-    }
+    const type =
+      exception instanceof Error
+        ? exception.constructor.name
+        : typeof exception;
+    this.logger.error(context + ' - ' + type);
   }
 }

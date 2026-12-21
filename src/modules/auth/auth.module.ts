@@ -3,6 +3,10 @@ import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 
+import { AuthCookieService } from '../../infra/auth/auth-cookie.service';
+import { AuthTokenService } from '../../infra/auth/auth-token.service';
+import { CsrfService } from '../../infra/auth/csrf/csrf.service';
+import { CsrfGuard } from '../../infra/auth/csrf/csrf.guard';
 import { ClientInfoModule } from '../../infra/client-info/client-info.module';
 import { PasswordHasherModule } from '../../infra/password-hasher/password-hasher.module';
 import { AccountsModule } from '../accounts/accounts.module';
@@ -10,11 +14,16 @@ import { AuthController } from './controllers/auth.controller';
 import { AccessTokenGuard } from './guards/access-token.guard';
 import { InactiveSessionCleanupService } from './tasks/inactive-session-cleanup.service';
 import { AuthSessionRepository } from './repositories/auth-session.repository';
-import { AuthCookieService } from './services/auth-cookie.service';
-import { AuthTokenService } from './services/auth-token.service';
 import { AuthService } from './services/auth.service';
 
-/** Reúne os fluxos de autenticação e as dependências usadas pela sessão. */
+/**
+ * Configura a autenticação por cookies e registra os guards globais na ordem de execução. O
+ * AccessTokenGuard pode fornecer o ID usado pelo CsrfGuard antes que a requisição alcance o
+ * controller.
+ *
+ * O módulo também reúne a emissão de credenciais, a persistência e a limpeza periódica das
+ * sessões.
+ */
 @Module({
   imports: [
     AccountsModule,
@@ -22,6 +31,14 @@ import { AuthService } from './services/auth.service';
     PasswordHasherModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
+      /**
+       * Alinha a assinatura e a verificação do JWT com o mesmo emissor, público e
+       * algoritmo.
+       *
+       * @param configService Configuração validada da chave e dos identificadores do JWT.
+       * @returns Opções de emissão e verificação com tolerância de 30 segundos na validação
+       *   temporal.
+       */
       useFactory: (configService: ConfigService) => ({
         secret: configService.getOrThrow<string>('JWT_SIGNING_KEY'),
         signOptions: {
@@ -41,6 +58,8 @@ import { AuthService } from './services/auth.service';
   controllers: [AuthController],
   providers: [
     { provide: APP_GUARD, useClass: AccessTokenGuard },
+    { provide: APP_GUARD, useClass: CsrfGuard },
+    CsrfService,
     AuthCookieService,
     AuthService,
     AuthSessionRepository,

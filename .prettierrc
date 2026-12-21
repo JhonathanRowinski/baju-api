@@ -4,5 +4,11 @@
   "useTabs": false,
   "semi": true,
   "singleQuote": true,
-  "trailingComma": "all"
+  "trailingComma": "all",
+  "overrides": [
+    {
+      "files": ["src/infra/auth/**/*.ts", "src/modules/auth/**/*.ts", "src/core/decorators/*.ts", "src/config/*.ts"],
+      "options": { "printWidth": 110 }
+    }
+  ]
 }

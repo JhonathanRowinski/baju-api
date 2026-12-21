@@ -1,8 +1,8 @@
-
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Request, Response, NextFunction } from 'express';
 import cookieParser from 'cookie-parser';
 import { readFileSync } from 'node:fs';
 
@@ -10,7 +10,14 @@ import { AppModule, environmentConfig } from './app.module';
 import { configureSwagger } from './config/swagger.config';
 import { ClientIpService } from './infra/client-info/client-ip.service';
 
-/** Inicializa a API e configura os recursos globais do servidor HTTP. */
+/**
+ * Prepara o servidor HTTP após a validação do ambiente. Habilita credenciais para as
+ * origens configuradas e disponibiliza os cookies aos guards antes da execução dos
+ * controllers.
+ *
+ * @throws Propaga falhas de configuração, leitura dos certificados ou inicialização do
+ *   servidor.
+ */
 async function bootstrap(): Promise<void> {
   await environmentConfig;
 
@@ -43,11 +50,23 @@ async function bootstrap(): Promise<void> {
     });
   }
 
+  app.use(
+    '/api/auth',
+    /**
+     * Impede que o cliente reutilize uma resposta de autenticação armazenada em cache.
+     *
+     * @param _request Requisição sob o prefixo de autenticação.
+     * @param response Resposta que recebe a diretiva no-store.
+     * @param next Encaminha a requisição aos demais middlewares.
+     */
+    (_request: Request, response: Response, next: NextFunction) => {
+      response.setHeader('Cache-Control', 'no-store');
+      next();
+    },
+  );
   app.use(cookieParser());
 
-  app.useGlobalPipes(
-    new ValidationPipe({ transform: true, whitelist: true }),
-  );
+  app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
 
   if (configService.getOrThrow<boolean>('SWAGGER_ENABLED')) {
     configureSwagger(app);

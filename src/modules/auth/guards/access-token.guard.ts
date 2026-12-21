@@ -1,83 +1,67 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { type CanActivate, type ExecutionContext, Injectable, HttpStatus } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 
 import { IS_PUBLIC_KEY } from '../../../core/decorators/public.decorator';
-import { AuthSessionRepository } from '../repositories/auth-session.repository';
-import { ACCESS_TOKEN_COOKIE } from '../services/auth-cookie.service';
+import { AppException } from '../../../core/exceptions/app.exception';
+import { ErrorCode } from '../../../core/exceptions/error-code';
+import { AuthService } from '../services/auth.service';
 
-const SESSION_ID_PATTERN = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
-
-/** Requisição com o identificador da sessão validada pelo guard. */
+/** Requisição de rota protegida após a confirmação do acesso pelo guard. */
 export interface AuthenticatedRequest extends Request {
+  /** ID da sessão ativa usado na validação CSRF e na revogação, sem reler o JWT. */
   authSessionId: string;
 }
 
-/** Exige um JWT de sessão ativa nas rotas protegidas por padrão. */
+/**
+ * Exige uma sessão vigente por padrão antes da execução do CsrfGuard.
+ *
+ * A marcação Public dispensa apenas o access token. As escritas públicas continuam sujeitas
+ * ao CSRF e às credenciais específicas da rota.
+ */
 @Injectable()
 export class AccessTokenGuard implements CanActivate {
+  /**
+   * Configura a verificação de acesso comum aos controllers.
+   *
+   * @param reflector Identifica os métodos marcados com Public.
+   * @param authService Valida o JWT e consulta a vigência da sessão.
+   */
   constructor(
     private readonly reflector: Reflector,
-    private readonly jwtService: JwtService,
-    private readonly authSessionRepository: AuthSessionRepository,
+    private readonly authService: AuthService,
   ) {}
 
   /**
-   * Libera endpoints marcados com Public. Nos demais, valida o JWT do
-   * cookie e inclui o identificador da sessão vigente na requisição.
+   * Autoriza a rota pública ou identifica a sessão pelo cookie de acesso. Nas rotas
+   * protegidas, disponibiliza o ID da sessão na requisição para os demais componentes.
    *
-   * @param context Contexto da execução HTTP.
-   * @returns true ao autorizar a requisição.
-   * @throws {UnauthorizedException} O cookie ou a sessão é inválido ou ausente.
+   * @param context Execução HTTP com a requisição e os metadados do método.
+   * @returns true se a rota for pública ou se o acesso estiver confirmado.
+   * @throws {AppException} O acesso exigido não pôde ser confirmado (401
+   *   ACCESS_TOKEN_INVALID).
+   * @throws Propaga falhas de infraestrutura sem classificá-las como credenciais inválidas.
    */
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const isPublic = this.reflector.get<boolean>(
-      IS_PUBLIC_KEY,
-      context.getHandler(),
-    );
+    const isPublic = this.reflector.get<boolean>(IS_PUBLIC_KEY, context.getHandler());
 
     if (isPublic === true) {
       return true;
     }
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const token: unknown = request.cookies?.[ACCESS_TOKEN_COOKIE];
+    const sessionId = await this.authService.getSessionIdByAccessToken(request);
 
-    if (typeof token !== 'string' || !token) {
-      throw new UnauthorizedException();
+    if (!sessionId) {
+      throw new AppException(
+        HttpStatus.UNAUTHORIZED,
+        ErrorCode.ACCESS_TOKEN_INVALID,
+        'Não foi possível autenticar a requisição.',
+      );
     }
 
-    let claims: { sid?: unknown; exp?: unknown };
-    try {
-      claims = await this.jwtService.verifyAsync<{
-        sid?: unknown;
-        exp?: unknown;
-      }>(token);
-    } catch {
-      throw new UnauthorizedException();
-    }
+    request.authSessionId = sessionId;
 
-    const id = claims.sid;
-
-    if (
-      typeof claims.exp !== 'number' ||
-      typeof id !== 'string' ||
-      !SESSION_ID_PATTERN.test(id)
-    ) {
-      throw new UnauthorizedException();
-    }
-
-    if (!(await this.authSessionRepository.isActive(id, new Date()))) {
-      throw new UnauthorizedException();
-    }
-
-    request.authSessionId = id;
     return true;
   }
 }

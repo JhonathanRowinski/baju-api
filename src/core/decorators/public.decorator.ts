@@ -1,7 +1,11 @@
 import { SetMetadata } from '@nestjs/common';
 
-/** Chave usada pelo guard global para identificar endpoints públicos. */
+/** Chave que permite ao AccessTokenGuard reconhecer uma rota pública. */
 export const IS_PUBLIC_KEY = 'isPublic';
 
-/** Dispensa a validação do access token no método decorado. */
+/**
+ * Dispensa a validação do access token sem dispensar a proteção CSRF das escritas.
+ *
+ * @returns Decorator de método que sinaliza a dispensa ao AccessTokenGuard.
+ */
 export const Public = (): MethodDecorator => SetMetadata(IS_PUBLIC_KEY, true);

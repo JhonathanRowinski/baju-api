@@ -3,19 +3,31 @@ import { Interval } from '@nestjs/schedule';
 
 import { AuthSessionRepository } from '../repositories/auth-session.repository';
 
+/** Intervalo de sete dias entre as chamadas da tarefa, em milissegundos. */
 const CLEANUP_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Remove sessões inativas periodicamente durante a execução da API. */
+/**
+ * Remove periodicamente os registros inativos. A rejeição de sessões vencidas ou revogadas
+ * independe da execução dessa limpeza.
+ */
 @Injectable()
 export class InactiveSessionCleanupService {
   private readonly logger = new Logger(InactiveSessionCleanupService.name);
+  /** Evita limpezas simultâneas na mesma instância da API. */
   private running = false;
 
+  /**
+   * Conecta o agendamento à remoção de sessões inativas.
+   *
+   * @param authSessionRepository Aplica os critérios de expiração e revogação na exclusão.
+   */
   constructor(private readonly authSessionRepository: AuthSessionRepository) {}
 
   /**
-   * Remove sessões revogadas ou expiradas após o intervalo inicial.
-   * Evita execuções sobrepostas e preserva o agendamento após falhas.
+   * Exclui sessões inativas a cada intervalo, inclusive na primeira execução após sete
+   * dias. Se uma limpeza ainda estiver em curso nesta instância, ignora a nova chamada.
+   *
+   * Registra falhas sem propagar a exceção e libera a próxima execução.
    */
   @Interval(CLEANUP_INTERVAL_MS)
   async cleanInactiveSessions(): Promise<void> {
