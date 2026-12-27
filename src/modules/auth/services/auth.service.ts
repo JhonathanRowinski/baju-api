@@ -228,7 +228,7 @@ export class AuthService {
       const account = await this.accountsRepository.findById(session.accountId);
 
       if (!account) {
-        throw this.invalidSession();
+        throw this.invalidSession(ErrorCode.REFRESH_TOKEN_INVALID);
       }
 
       const now = new Date();
@@ -239,6 +239,7 @@ export class AuthService {
         session.id,
         session.absoluteExpiresAtUtc,
       );
+
       const refreshToken = this.authTokenService.createRefreshToken(refreshExpiresAt);
       const nextHash = this.authTokenService.hashRefreshToken(refreshToken.value);
 
@@ -250,7 +251,7 @@ export class AuthService {
       );
 
       if (!rotated) {
-        throw this.invalidSession();
+        throw this.invalidSession(ErrorCode.REFRESH_TOKEN_INVALID);
       }
 
       return { accessToken, refreshToken };
@@ -264,8 +265,9 @@ export class AuthService {
   }
 
   /**
-   * Revoga a sessão vigente para impedir novos acessos e renovações com suas credenciais. O
-   * controller limpa os cookies após a confirmação.
+   * Revoga a sessão vigente antes que o controller remova os cookies.
+   * Se a sessão perder a vigência após a validação de acesso, retorna um 401 com código nulo
+   * para que o cliente encerre o acesso local sem iniciar outra renovação.
    *
    * @param sessionId ID confirmado pelo AccessTokenGuard para o logout.
    * @throws {AppException} A sessão já está inativa, não existe ou não pôde ser revogada.
@@ -275,7 +277,7 @@ export class AuthService {
       const revoked = await this.authSessionRepository.revoke(sessionId, new Date());
 
       if (!revoked) {
-        throw this.invalidSession('HTTP_401');
+        throw this.invalidSession(null);
       }
     } catch (error) {
       if (error instanceof AppException) {
@@ -301,12 +303,12 @@ export class AuthService {
   }
 
   /**
-   * Prepara a rejeição de uma sessão que deixou de atender aos critérios da operação.
+   * Prepara a resposta de sessão inválida durante a renovação ou a revogação.
    *
-   * @param code Código da renovação por padrão ou HTTP_401 se a revogação não se confirmar.
+   * @param code REFRESH_TOKEN_INVALID na renovação ou null na revogação.
    * @returns Exceção HTTP 401 com orientação para um novo login.
    */
-  private invalidSession(code: ErrorCode | 'HTTP_401' = ErrorCode.REFRESH_TOKEN_INVALID): AppException {
+  private invalidSession(code: ErrorCode | null): AppException {
     return new AppException(
       HttpStatus.UNAUTHORIZED,
       code,
@@ -325,7 +327,7 @@ export class AuthService {
   private operationFailed(message: string, cause: unknown): AppException {
     return new AppException(
       HttpStatus.INTERNAL_SERVER_ERROR,
-      'HTTP_500',
+      null,
       message,
       'Tente novamente mais tarde.',
       cause,

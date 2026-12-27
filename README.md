@@ -56,7 +56,7 @@ Todas as respostas de autenticação usam `Cache-Control: no-store`. O prefixo d
 | `POST /login` com `email` e `password` | 200, emite os cookies de autenticação e CSRF | 401 `INVALID_CREDENTIALS` |
 | `GET /session` | 204, sessão confirmada pelo guard de acesso | 401 `ACCESS_TOKEN_INVALID` |
 | `POST /refresh` | 200, atualiza as credenciais sem trocar o CSRF | 401 `REFRESH_TOKEN_INVALID` |
-| `POST /logout` | 204, revoga a sessão e expira os cookies | 401 `ACCESS_TOKEN_INVALID` se o guard negar acesso |
+| `POST /logout` | 204, revoga a sessão e expira os cookies | 401 `ACCESS_TOKEN_INVALID` se o guard negar acesso ou `code: null` se a sessão já estiver inativa na revogação |
 
 ### Proteção CSRF
 
@@ -119,4 +119,4 @@ Durante o login, o `ClientInfoService` resolve o IP, consulta sua localização 
 
 ## Respostas de erro
 
-As respostas de erro usam `statusCode`, `code`, `message` e `detail`. AppExceptions podem fornecer texto público específico. O filtro responde às demais exceções com mensagens genéricas em português. Para erros 4xx, o filtro registra método, padrão da rota quando disponível e status HTTP em nível de debug. Em falhas 5xx, registra o contexto e o tipo do erro sem mensagens internas nem dados da requisição. Falhas genéricas usam HTTP_ seguido do status, como `HTTP_401` ou `HTTP_500`. O cliente só inicia renovação por `ACCESS_TOKEN_INVALID` com status 401. Um método HTTP sem rota registrada recebe 404. Esse envelope substitui o Problem Details do ASP.NET Core.
+As respostas de erro usam `statusCode`, `code`, `message` e `detail`. AppExceptions podem fornecer texto público específico. O filtro responde às demais exceções com mensagens genéricas em português. Para erros 4xx, o filtro registra método, padrão da rota quando disponível e status HTTP em nível de debug. Em falhas 5xx, registra o contexto e o tipo do erro sem mensagens internas nem dados da requisição. O campo `code` está sempre presente e contém um valor de `ErrorCode` ou `null` quando não há identificação específica. O status HTTP permanece em `statusCode`. O cliente só inicia renovação por `ACCESS_TOKEN_INVALID` com status 401. Um método HTTP sem rota registrada recebe 404. Esse envelope substitui o Problem Details do ASP.NET Core.

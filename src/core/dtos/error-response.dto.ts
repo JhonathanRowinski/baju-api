@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import type { ApiErrorCode } from '../exceptions/error-code';
+import { ErrorCode } from '../exceptions/error-code';
 
 /**
  * Contrato de erro enviado pelo filtro HTTP. O cliente pode decidir como reagir à falha sem
@@ -11,9 +11,9 @@ export class ErrorResponseDto {
   @ApiProperty({ example: 400 })
   statusCode!: number;
 
-  /** Distingue falhas com o mesmo status, como rejeições de acesso e de renovação. */
-  @ApiProperty({ type: String, example: 'HTTP_400' })
-  code!: ApiErrorCode;
+  /** Identifica a falha específica ou contém null quando não há código aplicável. */
+  @ApiProperty({ enum: ErrorCode, nullable: true, example: null })
+  code!: ErrorCode | null;
 
   /** Explicação da falha destinada ao usuário da aplicação. */
   @ApiProperty({ example: 'Não foi possível processar a solicitação.' })

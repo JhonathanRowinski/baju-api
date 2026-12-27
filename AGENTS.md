@@ -70,8 +70,8 @@ if (!jwtIssuer.trim() || !jwtAudience.trim()) {
 ## Decorators dos controllers
 
 - Ordene os decorators dos métodos por roteamento HTTP, configuração da resposta, segurança e validação, documentação da operação e documentação das respostas.
-- Mantenha os decorators funcionais, os requisitos de autenticação, os tipos públicos e os status de resposta documentados. Use descrições quando acrescentarem informação e mantenha declarações simples em uma linha conforme o Prettier.
-- Use a inferência do Swagger quando ela preservar o contrato documentado. Confira corpo, obrigatoriedade, tipos de mídia, schemas, status e segurança no OpenAPI antes de remover `ApiBody`, `ApiConsumes` ou metadados repetidos entre classe e método. Use os decorators do NestJS e do Swagger diretamente.
+- Mantenha os decorators funcionais, os requisitos de autenticação, os tipos públicos e os status de resposta documentados. Siga as seções de organização dos decorators e documentação Swagger.
+- Use a inferência do Swagger quando ela preservar o contrato documentado. Confira corpo, obrigatoriedade, tipos de mídia, schemas, status e segurança no OpenAPI antes de remover `ApiBody`, `ApiConsumes` ou metadados repetidos entre classe e método. Prefira os decorators do NestJS e do Swagger e reaproveite as composições existentes quando aplicáveis.
 
 ## Autenticação global
 
@@ -82,7 +82,7 @@ if (!jwtIssuer.trim() || !jwtAudience.trim()) {
 
 ## Tratamento de exceções
 
-- Mantenha DTOs e exceções em arquivos separados. Use `ErrorResponseDto` com `code` tipado para o contrato HTTP e `AppException` para falhas com conteúdo público explícito e causa interna opcional.
+- Mantenha DTOs e exceções em arquivos separados. Use `ErrorResponseDto` com `code: ErrorCode | null` obrigatório, reservando os valores do enum para falhas específicas, e `AppException` para falhas com conteúdo público explícito e causa interna opcional.
 - Use o Logger do NestJS antes de montar a resposta pública. Registre o contexto HTTP de falhas 4xx em nível de debug. Em falhas 5xx, registre em nível de erro o contexto e o tipo da falha, sem conteúdo da exceção ou da causa. Mantenha segredos, dados pessoais, detalhes de conexão e conteúdo de requisições fora das informações enviadas ao logger.
 - Use JSDoc breve para decisões relevantes do filtro, como o intervalo de status aceito e o encerramento de respostas já iniciadas.
 - Priorize o comportamento nativo do NestJS quando não houver um requisito explícito de personalização. Métodos HTTP sem rota registrada seguem o 404 do framework, sem fallback manual para 405.
@@ -117,7 +117,7 @@ const refreshToken = this.authCookieService.getRefreshToken(request);
 const refreshTokenHash = this.authTokenService.hashRefreshToken(refreshToken);
 const session = await this.authSessionRepository.findByRefreshTokenHash(refreshTokenHash);
 if (!session) {
-  throw this.invalidSession();
+  throw this.invalidSession(ErrorCode.REFRESH_TOKEN_INVALID);
 }
 request.refreshSession = session;
 return session.id;
@@ -132,7 +132,7 @@ const refreshTokenHash = this.authTokenService.hashRefreshToken(refreshToken);
 const session = await this.authSessionRepository.findByRefreshTokenHash(refreshTokenHash);
 
 if (!session) {
-  throw this.invalidSession();
+  throw this.invalidSession(ErrorCode.REFRESH_TOKEN_INVALID);
 }
 
 request.refreshSession = session;
@@ -373,46 +373,49 @@ Não adicione comentários `prettier-ignore` indiscriminadamente para contornar 
 
 ### Organização dos decorators
 
-Os decorators devem permanecer agrupados acima da declaração correspondente, sem espaçamentos ou quebras desnecessárias entre eles.
+Preserve a formatação multilinha e os comentários dos módulos. A regra de linha única não se aplica a `@Module()`. Nos demais casos, mantenha cada decorator em uma única linha, incluindo todos os argumentos e propriedades, independentemente do comprimento. Em classes, métodos e propriedades, use uma linha exclusiva por decorator acima da declaração. Em parâmetros, mantenha o decorator, o nome e o tipo do parâmetro na mesma linha. Preserve a ordem de aplicação.
 
-**Evite:**
+**Incorreto**
 
 ```typescript
-@Get('session')
-@HttpCode(
-  HttpStatus.NO_CONTENT,
-)
-@ApiOperation({
-  summary: 'Confirma a sessão atual.',
-})
-@ApiNoContentResponse()
 @ApiUnauthorizedResponse({
   type: ErrorResponseDto,
-  description: ErrorCode.ACCESS_TOKEN_INVALID,
+  description: 'Sessão inválida ou expirada.',
 })
-session(): void {}
 ```
 
-**Prefira:**
+**Correto**
 
 ```typescript
-@Get('session')
-@HttpCode(HttpStatus.NO_CONTENT)
-@ApiOperation({ summary: 'Confirma a sessão atual.' })
-@ApiNoContentResponse()
-@ApiUnauthorizedResponse({ type: ErrorResponseDto, description: ErrorCode.ACCESS_TOKEN_INVALID })
-session(): void {}
+@ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'Sessão inválida ou expirada.' })
 ```
 
-Mantenha uma ordem consistente entre os decorators dos diferentes endpoints, agrupando conceitualmente:
+A mesma regra vale dentro de decorators personalizados. Em `applyDecorators()`, cada chamada ocupa sua própria linha, com todos os argumentos. A composição pode ocupar várias linhas.
 
-1. Método e rota HTTP.
-2. Configuração do status HTTP.
-3. Autenticação e segurança.
-4. Documentação da operação.
-5. Documentação das respostas.
+```typescript
+return applyDecorators(
+  ApiHeader({ name: CSRF_HEADER, required: true, example: 'automático', description: 'Preenchido pelo Swagger a partir do cookie ' + CSRF_TOKEN_COOKIE + '.' }),
+  ApiForbiddenResponse({ type: ErrorResponseDto, description: 'Origem não permitida ou falha na validação do CSRF.' }),
+);
+```
 
-Quando um decorator possuir argumentos extensos, utilize a formatação multilinha sem prejudicar a organização do conjunto.
+**Parâmetros incorretos**
+
+```typescript
+@Req()
+request: Request,
+@Res({ passthrough: true })
+response: Response,
+```
+
+**Parâmetros corretos**
+
+```typescript
+@Req() request: Request,
+@Res({ passthrough: true }) response: Response,
+```
+
+O Prettier usa `printWidth` de 80 ou 110 colunas e pode dividir um decorator em várias linhas. Nos módulos, preserve as quebras de linha existentes. Após a formatação automática, revise os arquivos afetados e restaure a convenção antes de concluir. Não aumente a largura global para acomodar uma declaração.
 
 ### Organização estrutural dos arquivos
 
@@ -570,6 +573,62 @@ Toda documentação deverá ser escrita em português brasileiro, mantendo os id
 A documentação não deve apenas descrever superficialmente o que determinada instrução faz. Ela precisa contextualizar a responsabilidade da implementação e sua participação no fluxo da aplicação.
 
 Adote o padrão JSDoc/TSDoc utilizado em TypeScript, equivalente ao estilo de documentação JavaDoc.
+
+### Documentação das operações e respostas no Swagger
+
+Escreva em português brasileiro, com frases curtas e precisas. Use o mesmo termo para o mesmo conceito em todos os endpoints. Descreva o que o consumidor precisa enviar e o que pode receber. Omita detalhes internos, como nomes de serviços, consultas e etapas de persistência, quando não afetarem o contrato.
+
+#### Operações
+
+Use o campo `summary` de `@ApiOperation` para apresentar a finalidade do endpoint em uma frase iniciada por um verbo. Deixe as condições de sucesso e falha para os decorators de resposta.
+
+**Incorreto**
+
+```typescript
+@ApiOperation({ summary: 'Executa o método logout do AuthService.' })
+```
+
+**Correto**
+
+```typescript
+@ApiOperation({ summary: 'Encerra a sessão e remove os cookies.' })
+```
+
+#### Respostas
+
+Confira o controller, a validação da requisição, os guards, os serviços e o filtro global. Documente o sucesso e os erros possíveis com os decorators correspondentes aos respectivos status HTTP. Explique em `description` o resultado da operação ou a condição que causa o erro. Para respostas sem conteúdo, descreva o resultado sem indicar um corpo.
+
+Use `type: ErrorResponseDto` nos erros. O campo `code` identifica uma falha específica no corpo da resposta e pode ser nulo. Nunca use um código como descrição nem o concatene com uma mensagem.
+
+**Incorreto**
+
+```typescript
+@ApiUnauthorizedResponse({ type: ErrorResponseDto, description: ErrorCode.ACCESS_TOKEN_INVALID })
+@ApiForbiddenResponse({ type: ErrorResponseDto, description: ErrorCode.CSRF_TOKEN_INVALID + ' — Origem não permitida.' })
+```
+
+**Correto para a consulta de sessão**
+
+```typescript
+@ApiNoContentResponse({ description: 'Sessão ativa confirmada.' })
+@ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'Token de acesso inválido ou sessão inativa.' })
+```
+
+**Correto para uma escrita protegida por CSRF**
+
+```typescript
+@ApiForbiddenResponse({ type: ErrorResponseDto, description: 'Origem não permitida ou falha na validação do CSRF.' })
+```
+
+O `CsrfGuard` libera as requisições `GET` antes de validar a origem e o token. Não copie a resposta 403 das escritas para as leituras sem verificar se existe outra causa de recusa.
+
+#### Reaproveitamento e simplicidade
+
+Ao revisar descrições, preserve a estrutura existente. Se o DTO já explicar o contrato, dispense exemplos extensos, constantes auxiliares e estruturas adicionais. Quando um exemplo for indispensável, centralize-o fora do controller e preserve os campos e valores nulos do contrato.
+
+Compartilhe documentação quando houver repetição real. Por exemplo, `@ApiCsrf()` reúne o cabeçalho obrigatório e a resposta 403 para login, renovação e logout. Nos métodos que o utilizam, evite repetir esses metadados. Declare uma resposta no nível da classe somente se ela se aplicar a todas as operações do controller. Não crie abstrações para necessidades futuras.
+
+Confira no OpenAPI gerado os status, os schemas, os cabeçalhos e os requisitos de segurança de cada operação.
 
 ### Responsabilidade, contexto e manutenção
 
@@ -897,7 +956,7 @@ Antes de concluir qualquer implementação, verifique:
 - As etapas logicamente diferentes estão separadas visualmente?
 - Existem chamadas aninhadas que prejudicam a leitura?
 - Existem quebras de linha desnecessárias?
-- Os decorators estão organizados de maneira consistente?
+- A formatação dos módulos foi preservada? Os demais decorators ocupam uma linha e os de parâmetros permanecem junto aos respectivos parâmetros? As descrições do Swagger são concisas, reutilizam a documentação comum e refletem as respostas reais?
 - As assinaturas e contratos importantes estão documentados?
 - Os parâmetros, retornos e exceções estão corretamente descritos?
 - A documentação explica a participação da implementação no fluxo?

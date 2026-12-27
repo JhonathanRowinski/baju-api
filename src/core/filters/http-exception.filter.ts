@@ -57,8 +57,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
    * Registra a falha e envia o contrato público se os cabeçalhos ainda não tiverem sido
    * enviados. Caso contrário, apenas encerra a resposta pendente.
    *
-   * Exceções sem conteúdo público explícito recebem um código derivado do status. Um 401
-   * genérico não identifica qual credencial foi rejeitada.
+   * Mantém o campo code com valor null quando não há código específico. Assim, um 401
+   * sem identificação da credencial rejeitada não inicia uma renovação automática.
    *
    * @param exception Falha capturada durante a requisição.
    * @param host Contexto que fornece a requisição e a resposta HTTP.
@@ -83,7 +83,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     const body: ErrorResponseDto = {
       statusCode,
-      code: `HTTP_${statusCode}`,
+      code: null,
       message:
         DEFAULT_MESSAGES[statusCode] ?? 'Não foi possível concluir a operação.',
       detail: null,

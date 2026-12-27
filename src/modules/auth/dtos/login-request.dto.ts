@@ -28,10 +28,7 @@ function getCaseInsensitiveValue(body: unknown, name: string): unknown {
  */
 export class LoginRequestDto {
   /** Endereço que identifica a conta após a normalização no login. */
-  @ApiProperty({
-    description: 'E-mail cadastrado na conta.',
-    example: 'conta@example.com',
-  })
+  @ApiProperty({ description: 'E-mail cadastrado na conta.', example: 'conta@example.com' })
   @Expose()
   @Transform(({ obj }) => getCaseInsensitiveValue(obj, 'email'))
   @IsString()
@@ -39,11 +36,7 @@ export class LoginRequestDto {
   email!: string;
 
   /** Senha apresentada para comparação com o hash da conta. */
-  @ApiProperty({
-    description: 'Senha da conta.',
-    format: 'password',
-    writeOnly: true,
-  })
+  @ApiProperty({ description: 'Senha da conta.', format: 'password', writeOnly: true })
   @Expose()
   @Transform(({ obj }) => getCaseInsensitiveValue(obj, 'password'))
   @IsString()

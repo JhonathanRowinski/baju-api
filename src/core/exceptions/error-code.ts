@@ -9,6 +9,3 @@ export enum ErrorCode {
   /** O login não identificou a conta ou a senha não confere. */
   INVALID_CREDENTIALS = 'INVALID_CREDENTIALS',
 }
-
-/** Código específico ou identificador HTTP derivado do status pelo filtro global. */
-export type ApiErrorCode = ErrorCode | `HTTP_${number}`;

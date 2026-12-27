@@ -19,7 +19,6 @@ import { PreCsrf } from '../../../core/decorators/pre-csrf.decorator';
 import { Public } from '../../../core/decorators/public.decorator';
 import { RefreshCsrf } from '../../../core/decorators/refresh-csrf.decorator';
 import { ErrorResponseDto } from '../../../core/dtos/error-response.dto';
-import { ErrorCode } from '../../../core/exceptions/error-code';
 import {
   AuthCookieService,
   PRE_SESSION_COOKIE,
@@ -40,16 +39,8 @@ import { AuthService } from '../services/auth.service';
  */
 function ApiCsrf(): MethodDecorator {
   return applyDecorators(
-    ApiHeader({
-      name: CSRF_HEADER,
-      required: true,
-      example: 'automático',
-      description: 'Preenchido pelo Swagger a partir do cookie ' + CSRF_TOKEN_COOKIE + '.',
-    }),
-    ApiForbiddenResponse({
-      type: ErrorResponseDto,
-      description: ErrorCode.CSRF_TOKEN_INVALID,
-    }),
+    ApiHeader({ name: CSRF_HEADER, required: true, example: 'automático', description: 'Preenchido pelo Swagger a partir do cookie ' + CSRF_TOKEN_COOKIE + '.' }),
+    ApiForbiddenResponse({ type: ErrorResponseDto, description: 'Origem não permitida ou falha na validação do CSRF.' }),
   );
 }
 
@@ -62,7 +53,7 @@ function ApiCsrf(): MethodDecorator {
  */
 @Controller('api/auth')
 @ApiTags('Autenticação')
-@ApiInternalServerErrorResponse({ type: ErrorResponseDto })
+@ApiInternalServerErrorResponse({ type: ErrorResponseDto, description: 'Falha interna ao processar a solicitação de autenticação.' })
 export class AuthController {
   /**
    * Reúne os serviços usados para preparar as respostas de autenticação.
@@ -91,11 +82,10 @@ export class AuthController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @Public()
   @ApiOperation({ summary: 'Inicializa o pré-CSRF antes do login.', security: [] })
-  @ApiNoContentResponse()
-  @ApiForbiddenResponse({ type: ErrorResponseDto, description: ErrorCode.CSRF_TOKEN_INVALID + ' — Origem não permitida.' })
+  @ApiNoContentResponse({ description: 'Pré-sessão preparada ou sessão válida já disponível.' })
   async createPreSession(
     @Req() request: Request,
-    @Res({ passthrough: true }) response: Response
+    @Res({ passthrough: true }) response: Response,
   ): Promise<void> {
     const preSession = await this.csrfService.initializePreSession(request);
 
@@ -116,12 +106,8 @@ export class AuthController {
   @Get('session')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Confirma a sessão atual.' })
-  @ApiNoContentResponse()
-  @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: ErrorCode.ACCESS_TOKEN_INVALID })
-  @ApiForbiddenResponse({
-    type: ErrorResponseDto,
-    description: ErrorCode.CSRF_TOKEN_INVALID + ' — Origem não permitida.',
-  })
+  @ApiNoContentResponse({ description: 'Sessão ativa confirmada.' })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'Token de acesso inválido ou sessão inativa.' })
   session(): void {}
 
   /**
@@ -142,11 +128,11 @@ export class AuthController {
   @PreCsrf()
   @ApiCsrf()
   @ApiOperation({ summary: 'Inicia uma sessão e retorna os cookies.', security: [] })
-  @ApiOkResponse({ description: 'Cookies atualizados. Resposta sem corpo.' })
-  @ApiBadRequestResponse({ type: ErrorResponseDto })
-  @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: ErrorCode.INVALID_CREDENTIALS })
-  @ApiPayloadTooLargeResponse({ type: ErrorResponseDto })
-  @ApiUnsupportedMediaTypeResponse({ type: ErrorResponseDto, description: 'Charset ou codificação incompatível com o parser.' })
+  @ApiOkResponse({ description: 'Login concluído e cookies de sessão emitidos.' })
+  @ApiBadRequestResponse({ type: ErrorResponseDto, description: 'Corpo da requisição ou dados de login inválidos.' })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'E-mail ou senha incorretos.' })
+  @ApiPayloadTooLargeResponse({ type: ErrorResponseDto, description: 'Corpo da requisição acima do limite permitido.' })
+  @ApiUnsupportedMediaTypeResponse({ type: ErrorResponseDto, description: 'Codificação ou conjunto de caracteres não suportado.' })
   async login(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -180,8 +166,8 @@ export class AuthController {
   @ApiCookieAuth(REFRESH_TOKEN_COOKIE)
   @ApiCsrf()
   @ApiOperation({ summary: 'Renova a sessão e atualiza os cookies.' })
-  @ApiOkResponse({ description: 'Cookies atualizados. Resposta sem corpo.' })
-  @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: ErrorCode.REFRESH_TOKEN_INVALID })
+  @ApiOkResponse({ description: 'Sessão renovada e cookies de autenticação atualizados.' })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'Token de renovação inválido ou sessão não renovável.' })
   async refresh(
     @Req() request: RefreshRequest,
     @Res({ passthrough: true }) response: Response,
@@ -205,8 +191,8 @@ export class AuthController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiCsrf()
   @ApiOperation({ summary: 'Encerra a sessão e remove os cookies.' })
-  @ApiNoContentResponse()
-  @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: ErrorCode.ACCESS_TOKEN_INVALID })
+  @ApiNoContentResponse({ description: 'Sessão revogada e cookies expirados.' })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'Token de acesso inválido ou sessão já inativa.' })
   async logout(
     @Req() request: AuthenticatedRequest,
     @Res({ passthrough: true }) response: Response,
