@@ -33,14 +33,14 @@ Use Node.js 24 ou 26 LTS, npm e Docker com Compose v2. Os exemplos de terminal u
    New-Item -ItemType Directory -Force .certs
    dotnet dev-certs https --export-path .certs/localhost.crt --format Pem --no-password
    ```
-   Se for necessário abrir o Swagger diretamente no navegador, confie no certificado local da sua máquina ou forneça um certificado já confiável pelos caminhos `HTTPS_CERT_PATH` e `HTTPS_KEY_PATH`.
+   Para acessar a API pelo navegador, confie no certificado de desenvolvimento da sua máquina ou forneça um certificado já confiável pelos caminhos `HTTPS_CERT_PATH` e `HTTPS_KEY_PATH`.
 5. Inicie o PostgreSQL, gere o cliente e aplique as migrations:
    ```powershell
    docker compose up -d --wait postgres
    npm run db:generate
    npm run db:migrate:dev
    ```
-6. Execute `npm run start:dev`. A API local usa `https://localhost:3000` e o Swagger fica em `https://localhost:3000/swagger` quando habilitado. O frontend Angular `baju-web` usa seu proxy local para encaminhar `/api/**` para a API.
+6. Execute `npm run start:dev`. A API local usa `https://localhost:3000` e o Swagger fica em `https://localhost:3000/swagger` quando habilitado. O frontend em `https://localhost:4200` acessa a API diretamente. Em instalações existentes, ajuste `CORS_ORIGINS=https://localhost:4200` no `.env` e reinicie a API.
 
 Para depurar no VS Code, selecione **Depurar Baju API** com o PostgreSQL em execução. Também é possível executar `npm run start:debug` e conectar o depurador do Node. Execute `npm run format` para formatar o código TypeScript e use `npm run lint` e `npm run build` para verificar a aplicação.
 
@@ -82,7 +82,7 @@ Consumidores do contrato anterior devem reconhecer o 204 sem ler JSON e tratar l
 
 ### Cookies e implantação
 
-Use HTTPS e mantenha `COOKIE_DOMAIN` vazio para restringir os cookies ao host. `COOKIE_SECURE=true` é obrigatório em produção e com `COOKIE_SAME_SITE=none`. O padrão é `lax`. O Angular e a API devem compartilhar a origem pelo proxy. Inclua em `CORS_ORIGINS` as origens públicas HTTPS do frontend e da API usada pelo Swagger, inclusive atrás de proxy reverso. A lista é explícita e inclui a porta quando não for a padrão. O guard não deriva confiança de Host, protocolo ou cabeçalhos encaminhados. Em desenvolvimento, a origem localhost da API é calculada a partir da porta e do certificado configurados. Nas escritas sem `Origin`, o guard rejeita requisições com `Sec-Fetch-Site: cross-site`. As demais ainda precisam apresentar o CSRF válido.
+Use HTTPS e mantenha `COOKIE_DOMAIN` vazio para restringir os cookies ao host. `COOKIE_SECURE=true` é obrigatório em produção e com `COOKIE_SAME_SITE=none`. O padrão é `lax`. No desenvolvimento local, use HTTPS e o mesmo host `localhost` nas duas portas para que o Angular possa ler o cookie CSRF. Inclua em `CORS_ORIGINS` as origens públicas HTTPS do frontend e da API usada pelo Swagger, inclusive atrás de proxy reverso. A lista é explícita e inclui a porta quando não for a padrão. O guard não deriva confiança de Host, protocolo ou cabeçalhos encaminhados. Em desenvolvimento, a origem localhost da API é calculada a partir da porta e do certificado configurados. Nas escritas sem `Origin`, o guard rejeita requisições com `Sec-Fetch-Site: cross-site`. As demais ainda precisam apresentar o CSRF válido.
 
 O cookie `access_token` usa `/api`. Os cookies `refresh_token` e `pre_session` usam `/api/auth` para permitir a consulta de contexto. Esses três cookies são HttpOnly. Somente `XSRF-TOKEN` é legível no caminho `/`. A assinatura da pré-sessão e seu prazo são conferidos no servidor. Falhas de CSRF não disparam recuperação automática.
 
@@ -107,7 +107,7 @@ Apenas o hash SHA-256 do refresh token é persistido. A renovação troca o hash
 
 ## Rede, geolocalização e dispositivo
 
-Em desenvolvimento, o CORS permite `http://localhost:4200` com credenciais. Defina outras origens em `CORS_ORIGINS` quando necessário. Informe em `TRUSTED_PROXIES` apenas endereços e intervalos CIDR efetivamente autorizados a encaminhar IPs. Por padrão a API usa apenas o endereço da conexão.
+Em desenvolvimento, o CORS permite `https://localhost:4200` com credenciais. Defina outras origens em `CORS_ORIGINS` quando necessário. Informe em `TRUSTED_PROXIES` apenas endereços e intervalos CIDR efetivamente autorizados a encaminhar IPs. Por padrão a API usa apenas o endereço da conexão.
 
 Para habilitar a geolocalização, baixe a [DB-IP City Lite no formato MMDB](https://db-ip.com/db/download/ip-to-city-lite), descompacte o arquivo e salve-o como `.data/dbip-city-lite.mmdb`. Configure `GEOIP_DATABASE_PATH` no ambiente que usa a base. No ambiente local, o arquivo `.env` aponta para esse caminho. O `.env.example` deixa a opção vazia porque a base é opcional.
 

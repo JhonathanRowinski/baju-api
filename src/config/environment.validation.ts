@@ -170,7 +170,7 @@ export function validateEnvironment(env: Record<string, unknown>): Record<string
     );
   }
 
-  const corsOrigins = readList(env, 'CORS_ORIGINS', nodeEnv === 'development' ? 'http://localhost:4200' : '');
+  const corsOrigins = readList(env, 'CORS_ORIGINS', nodeEnv === 'development' ? 'https://localhost:4200' : '');
 
   const hasInvalidOrigin = corsOrigins.some((origin) => {
     const url = URL.parse(origin);
