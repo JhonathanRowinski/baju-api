@@ -20,7 +20,8 @@ import type { Request, Response } from 'express';
 import { PreCsrf } from '../../../core/decorators/pre-csrf.decorator';
 import { Public } from '../../../core/decorators/public.decorator';
 import { RefreshCsrf } from '../../../core/decorators/refresh-csrf.decorator';
-import { ErrorResponseDto } from '../../../core/dtos/error-response.dto';
+import { ErrorResponseDto } from '../../../core/exceptions/error-response.dto';
+import type { AuthenticatedRequest } from '../../../infra/auth/access-token.guard';
 import {
   AuthCookieService,
   PRE_SESSION_COOKIE,
@@ -31,7 +32,6 @@ import type { RefreshRequest } from '../../../infra/auth/csrf/csrf.guard';
 import { CsrfService, CSRF_HEADER } from '../../../infra/auth/csrf/csrf.service';
 import { LoginRequestDto } from '../dtos/login-request.dto';
 import { RegisterRequestDto } from '../dtos/register-request.dto';
-import type { AuthenticatedRequest } from '../guards/access-token.guard';
 import { AuthService } from '../services/auth.service';
 
 /**

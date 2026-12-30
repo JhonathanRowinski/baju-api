@@ -2,10 +2,10 @@ import { type CanActivate, type ExecutionContext, Injectable, HttpStatus } from 
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 
-import { IS_PUBLIC_KEY } from '../../../core/decorators/public.decorator';
-import { AppException } from '../../../core/exceptions/app.exception';
-import { ErrorCode } from '../../../core/exceptions/error-code';
-import { AuthService } from '../services/auth.service';
+import { IS_PUBLIC_KEY } from '../../core/decorators/public.decorator';
+import { AppException } from '../../core/exceptions/app.exception';
+import { ErrorCode } from '../../core/exceptions/error-code';
+import { AuthService } from '../../modules/auth/services/auth.service';
 
 /** Requisição de rota protegida após a confirmação do acesso pelo guard. */
 export interface AuthenticatedRequest extends Request {

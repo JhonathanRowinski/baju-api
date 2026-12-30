@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 
+import { AccessTokenGuard } from '../../infra/auth/access-token.guard';
 import { AuthCookieService } from '../../infra/auth/auth-cookie.service';
 import { AuthTokenService } from '../../infra/auth/auth-token.service';
 import { CsrfService } from '../../infra/auth/csrf/csrf.service';
@@ -11,7 +12,6 @@ import { ClientInfoModule } from '../../infra/client-info/client-info.module';
 import { PasswordHasherModule } from '../../infra/password-hasher/password-hasher.module';
 import { AccountsModule } from '../accounts/accounts.module';
 import { AuthController } from './controllers/auth.controller';
-import { AccessTokenGuard } from './guards/access-token.guard';
 import { InactiveSessionCleanupService } from './tasks/inactive-session-cleanup.service';
 import { AuthSessionRepository } from './repositories/auth-session.repository';
 import { AuthService } from './services/auth.service';

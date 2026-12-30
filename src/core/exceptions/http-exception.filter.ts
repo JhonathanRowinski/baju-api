@@ -8,8 +8,8 @@ import {
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 
-import type { ErrorResponseDto } from '../dtos/error-response.dto';
-import { AppException } from '../exceptions/app.exception';
+import type { ErrorResponseDto } from './error-response.dto';
+import { AppException } from './app.exception';
 
 /** Mensagens públicas usadas quando a exceção não fornece texto próprio. */
 const DEFAULT_MESSAGES: Partial<Record<number, string>> = {

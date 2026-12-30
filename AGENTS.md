@@ -17,12 +17,12 @@ Antes de escrever ou modificar código, consulte este arquivo e o README, confir
 - Use `config/` para configuração da aplicação, `core/` para mecanismos e contratos transversais, `infra/` para recursos técnicos reutilizáveis e `modules/` para regras e componentes de cada contexto.
 - Mantenha a resolução de IP, geolocalização e dispositivo reunida em `infra/client-info/` com um único `ClientInfoModule`. Exporte apenas o que outros componentes usam, incluindo o serviço de IP consumido pelo bootstrap.
 - Registre o `PasswordHasherService` no `PasswordHasherModule` em `infra/password-hasher/` e importe o módulo nos consumidores. Registre os serviços de autenticação diretamente no `AuthModule`.
-- Mantenha o controller, o AuthService, o AccessTokenGuard e o AuthSessionRepository no contexto `modules/auth/`. O controller prepara a resposta HTTP. O AuthService cadastra contas sem autenticar e abre, consulta, renova e revoga sessões. O repository concentra a persistência e a rotação condicional do hash.
+- Mantenha o controller, o AuthService e o AuthSessionRepository no contexto `modules/auth/`. O controller prepara a resposta HTTP. O AuthService cadastra contas sem autenticar e abre, consulta, renova e revoga sessões. O repository concentra a persistência e a rotação condicional do hash.
 - Coloque AuthCookieService e AuthTokenService diretamente em `infra/auth/`. Somente o primeiro acessa os cookies do Express e define seu escopo. O segundo gera credenciais, assina o JWT e deriva o hash de renovação. Mantenha AuthToken e AuthTokens no arquivo desse serviço.
 - Em `infra/auth/csrf/`, o CsrfService coordena a inicialização da pré-sessão, gera e verifica assinaturas, interpreta a expiração da pré-sessão e valida o token. O controller usa o AuthCookieService para emitir os cookies temporários quando o CsrfService retorna novos valores. O CsrfGuard verifica a origem, escolhe o contexto e disponibiliza a sessão de renovação ao controller. Mantenha os decorators de seleção de contexto em `core/decorators/`.
 - Preserve consultas com curto-circuito, a validação CSRF anterior à rotação e o reaproveitamento da sessão recuperada. Evite serviços de repasse, dependências circulares e consultas repetidas.
 - Use o diretório `tasks/` do contexto proprietário para tarefas periódicas. A limpeza de sessões pertence a `modules/auth/tasks/`.
-- Localize guards conforme sua responsabilidade. O `AccessTokenGuard` fica em `modules/auth/guards/`, mesmo com registro global, e o decorator transversal `Public` fica em `core/decorators/`.
+- Localize guards conforme sua responsabilidade. O `AccessTokenGuard` fica em `infra/auth/access-token.guard.ts` e o decorator transversal `Public` fica em `core/decorators/`.
 - Use o parser nativo do NestJS com Express e o `ValidationPipe` global. Preserve a inicialização no `main.ts` e crie módulos ou abstrações somente quando houver responsabilidade concreta de organização ou reutilização.
 
 ## Escrita em TypeScript

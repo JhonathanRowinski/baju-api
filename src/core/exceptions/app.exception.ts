@@ -1,6 +1,6 @@
 import { HttpException } from '@nestjs/common';
 
-import type { ErrorResponseDto } from '../dtos/error-response.dto';
+import type { ErrorResponseDto } from './error-response.dto';
 import type { ErrorCode } from './error-code';
 
 /**

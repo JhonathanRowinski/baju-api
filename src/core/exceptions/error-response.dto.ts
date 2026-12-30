@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { ErrorCode } from '../exceptions/error-code';
+import { ErrorCode } from './error-code';
 
 /**
  * Contrato de erro enviado pelo filtro HTTP. O cliente pode decidir como reagir à falha sem

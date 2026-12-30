@@ -8,11 +8,11 @@ Backend do Baju em NestJS e TypeScript, com Express, PostgreSQL 17 e Prisma. A A
 | --- | --- |
 | `src/config` | Configuração do ambiente e do Swagger. |
 | `src/core` | Decorators de acesso e seleção de contexto CSRF, exceções, contrato de erro e filtro HTTP global. |
-| `src/infra/auth` | AuthCookieService centraliza os quatro cookies. AuthTokenService gera o JWT, o refresh token e seu hash. |
+| `src/infra/auth` | AccessTokenGuard exige uma sessão vigente nas rotas protegidas. AuthCookieService centraliza os quatro cookies. AuthTokenService gera o JWT, o refresh token e seu hash. |
 | `src/infra/auth/csrf` | CsrfGuard verifica a origem e seleciona o contexto. CsrfService assina e valida o identificador temporário e os tokens CSRF. |
 | `src/infra` | Prisma, hashing de senhas e resolução de informações do cliente, incluindo IP, localização e dispositivo. |
 | `src/modules/accounts` | Criação e consulta de contas usadas na autenticação. |
-| `src/modules/auth` | AuthController, AuthService, AccessTokenGuard, AuthSessionRepository e limpeza em `tasks/`. |
+| `src/modules/auth` | AuthController, AuthService, AuthSessionRepository e limpeza em `tasks/`. |
 | `prisma` | Schema e migrations do PostgreSQL. |
 | `.vscode` | Execução em modo debug. |
 
@@ -89,7 +89,7 @@ O cookie `access_token` usa `/api`. Os cookies `refresh_token` e `pre_session` u
 
 O cadastro e o login usam o parser nativo do NestJS com Express e a validação global dos dados. O corpo JSON usa o limite padrão do Express de 100 KB. Corpos ausentes ou inválidos podem retornar 400, corpos acima do limite retornam 413 e charsets ou codificações incompatíveis retornam 415.
 
-O cadastro exige nome com pelo menos uma letra e até 100 caracteres, e-mail válido e senha com pelo menos oito caracteres, uma letra maiúscula, uma minúscula, um número e um caractere especial (pontuação ou símbolo). A API remove espaços externos do nome e do e-mail, converte o e-mail para minúsculas e preserva a senha para gerar o hash Argon2id. O índice único de e-mail também protege cadastros simultâneos.
+Login e cadastro validam o e-mail com o mesmo padrão ASCII de até 254 caracteres após remover espaços externos. O login aceita qualquer senha não vazia, inclusive espaços, e verifica a credencial sem remover espaços externos. O cadastro exige nome de até 100 caracteres formado por letras e números, com espaços simples entre palavras, e-mail válido de até 254 caracteres ASCII e senha com pelo menos 8 caracteres, uma letra maiúscula, uma minúscula, um número e um caractere especial (pontuação ou símbolo). A API remove espaços externos do nome e do e-mail, converte o e-mail para minúsculas e preserva a senha para gerar o hash Argon2id. O índice único de e-mail também protege cadastros simultâneos.
 
 Em bases já populadas, antes de aplicar `20261227081626_add_account_name`, crie a coluna `accounts.name` como `VARCHAR(100)` anulável e preencha cada nome com dados autorizados. A migration exige `NOT NULL` sem atribuir nomes padrão. Em bases vazias, basta aplicar as migrations.
 
@@ -123,5 +123,7 @@ Atribuição dos dados geográficos. [IP Geolocation by DB-IP](https://db-ip.com
 Durante o login, o `ClientInfoService` resolve o IP, consulta sua localização e identifica navegador, sistema operacional e tipo de dispositivo pelo User-Agent. A sessão guarda os metadados de localização e dispositivo. A identificação é aproximada e depende das regras do pacote instalado. Sessões de bots e de agentes sem identificação podem ter metadados vazios.
 
 ## Respostas de erro
+
+Quando um DTO rejeita os dados, a API retorna HTTP 400 com a primeira mensagem definida para o primeiro campo inválido, como `Informe um e-mail válido.`. Se o campo não tiver mensagem pública, o filtro usa a mensagem genérica de HTTP 400. Ao definir mensagens nos decorators, use texto fixo e preserve a privacidade dos dados recebidos.
 
 As respostas de erro usam `statusCode`, `code`, `message` e `detail`. AppExceptions podem fornecer texto público específico. O filtro responde às demais exceções com mensagens genéricas em português. Para erros 4xx, o filtro registra método, padrão da rota quando disponível e status HTTP em nível de debug. Em falhas 5xx, registra o contexto e o tipo do erro sem mensagens internas nem dados da requisição. O campo `code` está sempre presente e contém um valor de `ErrorCode` ou `null` quando não há identificação específica. O status HTTP permanece em `statusCode`. O cliente só inicia renovação por `ACCESS_TOKEN_INVALID` com status 401. Um método HTTP sem rota registrada recebe 404. Esse envelope substitui o Problem Details do ASP.NET Core.

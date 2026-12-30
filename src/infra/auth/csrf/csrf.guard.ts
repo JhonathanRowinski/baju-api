@@ -8,8 +8,8 @@ import { PRE_CSRF_KEY } from '../../../core/decorators/pre-csrf.decorator';
 import { REFRESH_CSRF_KEY } from '../../../core/decorators/refresh-csrf.decorator';
 import { AppException } from '../../../core/exceptions/app.exception';
 import { ErrorCode } from '../../../core/exceptions/error-code';
-import type { AuthenticatedRequest } from '../../../modules/auth/guards/access-token.guard';
 import { AuthService } from '../../../modules/auth/services/auth.service';
+import type { AuthenticatedRequest } from '../access-token.guard';
 import { AuthCookieService } from '../auth-cookie.service';
 import { CSRF_HEADER, CsrfService } from './csrf.service';
 

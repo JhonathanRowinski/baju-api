@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 
 import { AppModule, environmentConfig } from './app.module';
 import { configureSwagger } from './config/swagger.config';
+import { createValidationException } from './core/exceptions/validation-exception.factory';
 import { ClientIpService } from './infra/client-info/client-ip.service';
 
 /**
@@ -66,7 +67,15 @@ async function bootstrap(): Promise<void> {
   );
   app.use(cookieParser());
 
-  app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
+  app.useGlobalPipes(
+    new ValidationPipe({
+      transform: true,
+      whitelist: true,
+      dismissDefaultMessages: true,
+      validationError: { target: false, value: false },
+      exceptionFactory: createValidationException,
+    }),
+  );
 
   if (configService.getOrThrow<boolean>('SWAGGER_ENABLED')) {
     configureSwagger(app);

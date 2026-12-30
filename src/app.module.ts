@@ -5,7 +5,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 
 import { validateEnvironment } from './config/environment.validation';
-import { HttpExceptionFilter } from './core/filters/http-exception.filter';
+import { HttpExceptionFilter } from './core/exceptions/http-exception.filter';
 import { PrismaModule } from './infra/database/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 
