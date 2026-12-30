@@ -9,6 +9,7 @@ datasource db {
 
 model Account {
   id           String        @id(map: "pk_accounts") @db.Uuid
+  name         String        @db.VarChar(100)
   email        String        @unique(map: "ux_accounts_email") @db.VarChar(256)
   passwordHash String        @map("password_hash") @db.VarChar(512)
   createdAtUtc DateTime      @default(now()) @map("created_at_utc") @db.Timestamptz(6)

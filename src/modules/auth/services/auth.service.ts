@@ -14,6 +14,7 @@ import { ClientInfoService } from '../../../infra/client-info/client-info.servic
 import { PasswordHasherService } from '../../../infra/password-hasher/password-hasher.service';
 import { AccountsRepository } from '../../accounts/repositories/accounts.repository';
 import type { LoginRequestDto } from '../dtos/login-request.dto';
+import type { RegisterRequestDto } from '../dtos/register-request.dto';
 import { AuthSessionRepository } from '../repositories/auth-session.repository';
 
 /** Formato de UUID exigido para consultar a sessão indicada pelo campo sid do JWT. */
@@ -32,7 +33,7 @@ interface LoginResult {
 }
 
 /**
- * Coordena a autenticação da conta e a abertura, consulta, renovação e revogação das
+ * Coordena o cadastro, a autenticação da conta e a abertura, consulta, renovação e revogação das
  * sessões.
  *
  * Os guards e o CsrfService consultam a vigência sem alterar as credenciais. As operações
@@ -44,9 +45,9 @@ export class AuthService {
    * Reúne as dependências que verificam as credenciais e mantêm as sessões.
    *
    * @param jwtService Verifica os JWTs conforme a configuração do AuthModule.
-   * @param accountsRepository Localiza a conta no login e na renovação.
+   * @param accountsRepository Cria contas e as localiza no login e na renovação.
    * @param authSessionRepository Consulta e persiste o estado e o hash de cada sessão.
-   * @param passwordHasherService Compara a senha apresentada com o hash cadastrado.
+   * @param passwordHasherService Gera e verifica o hash da senha.
    * @param authCookieService Lê o access token da requisição.
    * @param authTokenService Emite as credenciais e deriva o hash de renovação.
    * @param clientInfoService Identifica a origem e o dispositivo no login.
@@ -64,6 +65,39 @@ export class AuthService {
   ) {}
 
   /**
+   * Verifica a disponibilidade do e-mail antes de gerar o hash da senha e criar a conta
+   * sem iniciar uma sessão.
+   *
+   * @param registration Dados validados para o cadastro público.
+   * @throws {AppException} O e-mail já está em uso ou a criação da conta falha.
+   */
+  async register(registration: RegisterRequestDto): Promise<void> {
+    try {
+      const email = this.normalizeEmail(registration.email);
+      const account = await this.accountsRepository.findByEmail(email);
+
+      if (account) {
+        throw new AppException(HttpStatus.CONFLICT, null, 'Usuário já cadastrado.');
+      }
+
+      const passwordHash = await this.passwordHasherService.hash(registration.password);
+
+      await this.accountsRepository.create({
+        id: randomUUID(),
+        name: registration.name,
+        email,
+        passwordHash,
+      });
+    } catch (error) {
+      if (error instanceof AppException) {
+        throw error;
+      }
+
+      throw this.operationFailed('Não foi possível criar a conta.', error);
+    }
+  }
+
+  /**
    * Verifica a senha da conta localizada pelo e-mail normalizado e registra uma sessão com
    * os dados disponíveis do cliente.
    *
@@ -79,7 +113,7 @@ export class AuthService {
    */
   async login(credentials: LoginRequestDto, request: Request): Promise<LoginResult> {
     try {
-      const email = credentials.email.trim().toLowerCase();
+      const email = this.normalizeEmail(credentials.email);
       const account = await this.accountsRepository.findByEmail(email);
 
       const passwordIsValid =
@@ -286,6 +320,16 @@ export class AuthService {
 
       throw this.operationFailed('Não foi possível encerrar a sessão.', error);
     }
+  }
+
+  /**
+   * Uniformiza a identificação da conta no cadastro e no login.
+   *
+   * @param email Endereço informado pelo usuário.
+   * @returns E-mail em minúsculas sem espaços externos.
+   */
+  private normalizeEmail(email: string): string {
+    return email.trim().toLowerCase();
   }
 
   /**

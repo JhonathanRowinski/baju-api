@@ -3,7 +3,9 @@ import {
   ApiHeader,
   ApiForbiddenResponse,
   ApiBadRequestResponse,
+  ApiConflictResponse,
   ApiCookieAuth,
+  ApiCreatedResponse,
   ApiInternalServerErrorResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -28,6 +30,7 @@ import {
 import type { RefreshRequest } from '../../../infra/auth/csrf/csrf.guard';
 import { CsrfService, CSRF_HEADER } from '../../../infra/auth/csrf/csrf.service';
 import { LoginRequestDto } from '../dtos/login-request.dto';
+import { RegisterRequestDto } from '../dtos/register-request.dto';
 import type { AuthenticatedRequest } from '../guards/access-token.guard';
 import { AuthService } from '../services/auth.service';
 
@@ -35,7 +38,7 @@ import { AuthService } from '../services/auth.service';
  * Documenta no OpenAPI o cabeçalho das escritas e a rejeição por CSRF. O exemplo permite
  * que o Swagger UI valide o campo antes de copiar o cookie.
  *
- * @returns Decorator de documentação compartilhado por login, renovação e logout.
+ * @returns Decorator de documentação compartilhado por cadastro, login, renovação e logout.
  */
 function ApiCsrf(): MethodDecorator {
   return applyDecorators(
@@ -45,7 +48,7 @@ function ApiCsrf(): MethodDecorator {
 }
 
 /**
- * Expõe o ciclo de autenticação por cookies. Os guards autorizam a operação e os serviços
+ * Expõe o cadastro e o ciclo de autenticação por cookies. Os guards autorizam a operação e os serviços
  * determinam o estado da sessão.
  *
  * O controller traduz os resultados em respostas sem corpo e coordena a emissão ou remoção
@@ -59,7 +62,7 @@ export class AuthController {
    * Reúne os serviços usados para preparar as respostas de autenticação.
    *
    * @param csrfService Prepara a pré-sessão e gera o CSRF do login autenticado.
-   * @param authService Abre, renova e revoga sessões.
+   * @param authService Cadastra contas, abre, renova e revoga sessões.
    * @param authCookieService Aplica as políticas de emissão e remoção de cookies.
    */
   constructor(
@@ -69,7 +72,7 @@ export class AuthController {
   ) {}
 
   /**
-   * Prepara o navegador para enviar um login protegido por CSRF.
+   * Prepara o navegador para enviar o cadastro ou o login protegido por CSRF.
    *
    * Responde com HTTP 204. Só emite o identificador temporário e o token correspondente
    * quando o CsrfService indica a necessidade de uma nova pré-sessão.
@@ -81,7 +84,7 @@ export class AuthController {
   @Get('csrf')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Public()
-  @ApiOperation({ summary: 'Inicializa o pré-CSRF antes do login.', security: [] })
+  @ApiOperation({ summary: 'Inicializa o pré-CSRF antes do cadastro ou do login.', security: [] })
   @ApiNoContentResponse({ description: 'Pré-sessão preparada ou sessão válida já disponível.' })
   async createPreSession(
     @Req() request: Request,
@@ -109,6 +112,29 @@ export class AuthController {
   @ApiNoContentResponse({ description: 'Sessão ativa confirmada.' })
   @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'Token de acesso inválido ou sessão inativa.' })
   session(): void {}
+
+  /**
+   * Cadastra a conta após a validação do CSRF da pré-sessão.
+   *
+   * A resposta HTTP 201 confirma a criação sem abrir sessão nem alterar os cookies.
+   *
+   * @param registration Nome, e-mail e senha da nova conta.
+   * @throws {AppException} O e-mail já está cadastrado ou a criação da conta falha.
+   */
+  @Post('register')
+  @HttpCode(HttpStatus.CREATED)
+  @Public()
+  @PreCsrf()
+  @ApiCsrf()
+  @ApiOperation({ summary: 'Cadastra uma conta.', security: [] })
+  @ApiCreatedResponse({ description: 'Conta criada sem iniciar uma sessão.' })
+  @ApiBadRequestResponse({ type: ErrorResponseDto, description: 'Corpo da requisição ou dados de cadastro inválidos.' })
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'E-mail já cadastrado.' })
+  @ApiPayloadTooLargeResponse({ type: ErrorResponseDto, description: 'Corpo da requisição acima do limite permitido.' })
+  @ApiUnsupportedMediaTypeResponse({ type: ErrorResponseDto, description: 'Codificação ou conjunto de caracteres não suportado.' })
+  register(@Body() registration: RegisterRequestDto): Promise<void> {
+    return this.authService.register(registration);
+  }
 
   /**
    * Abre a sessão após o guard aceitar o CSRF da pré-sessão.

@@ -18,7 +18,7 @@ export const CSRF_HEADER = 'X-XSRF-TOKEN';
 const PRE_SESSION_CONTEXT = 'pre_session';
 
 /**
- * Prepara o contexto temporário do login e autentica os valores CSRF usados antes e depois
+ * Prepara o contexto temporário do cadastro e do login e autentica os valores CSRF usados antes e depois
  * da abertura da sessão.
  *
  * A assinatura vincula o token à identidade escolhida pelo guard. O serviço devolve ao
@@ -51,7 +51,7 @@ export class CsrfService {
   }
 
   /**
-   * Prepara a proteção CSRF do login, consultando o acesso antes de procurar uma sessão
+   * Prepara a proteção CSRF do cadastro e do login, consultando o acesso antes de procurar uma sessão
    * recuperável pelo refresh token.
    *
    * Preserva os cookies quando uma dessas consultas identifica uma sessão vigente. Também
@@ -98,7 +98,7 @@ export class CsrfService {
 
   /**
    * Cria uma identidade temporária com o prazo incluído na assinatura para que o servidor
-   * possa verificar a vigência no login.
+   * possa verificar a vigência no cadastro e no login.
    *
    * @returns Identificador assinado e expiração UTC comum aos cookies de pré-sessão e CSRF.
    */
@@ -111,7 +111,7 @@ export class CsrfService {
 
   /**
    * Verifica se o identificador temporário pode ser reutilizado na inicialização ou aceito
-   * como contexto do login.
+   * como contexto do cadastro e do login.
    *
    * Confere a assinatura antes de interpretar a expiração. O identificador assinado
    * completo continua sendo o contexto do token CSRF.
@@ -135,7 +135,7 @@ export class CsrfService {
   }
 
   /**
-   * Gera o token que será apresentado nas escritas, tanto na preparação do login quanto na
+   * Gera o token que será apresentado nas escritas, tanto na pré-sessão quanto na
    * troca da pré-sessão pela sessão autenticada.
    *
    * @param csrfContextId Identificador assinado da pré-sessão ou ID da sessão persistida.

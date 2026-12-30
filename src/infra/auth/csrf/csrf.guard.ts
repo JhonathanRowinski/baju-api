@@ -30,7 +30,7 @@ type CsrfRequest = Request &
   Partial<Pick<AuthenticatedRequest, 'authSessionId'> & Pick<RefreshRequest, 'refreshSession'>>;
 
 /**
- * Protege as operações de escrita contra CSRF, inclusive o login e a renovação, que
+ * Protege as operações de escrita contra CSRF, inclusive o cadastro, o login e a renovação, que
  * dispensam o access token.
  *
  * Executa após o AccessTokenGuard. A rota determina se a assinatura deve corresponder à
@@ -79,7 +79,7 @@ export class CsrfGuard implements CanActivate {
    * Decide se a requisição pode chegar ao controller. GET, HEAD e OPTIONS passam sem
    * verificação de origem ou token por este guard.
    *
-   * Nos demais métodos, verifica a origem e identifica o contexto da rota. No login,
+   * Nos demais métodos, verifica a origem e identifica o contexto da rota. No cadastro e no login,
    * rejeita a pré-sessão inválida antes de comparar o cookie com o cabeçalho e conferir a
    * assinatura comum a todas as escritas.
    *

@@ -20,7 +20,7 @@ export function configureSwagger(app: INestApplication): void {
   const options = new DocumentBuilder()
     .setTitle('Baju API')
     .setDescription(
-      `Execute GET /api/auth/csrf e depois o login. Nas escritas, a interface copia ${CSRF_TOKEN_COOKIE} para ${CSRF_HEADER}.`,
+      `Execute GET /api/auth/csrf antes do cadastro ou do login. Nas escritas, a interface copia ${CSRF_TOKEN_COOKIE} para ${CSRF_HEADER}.`,
     )
     .setVersion('1.0')
     .addCookieAuth(

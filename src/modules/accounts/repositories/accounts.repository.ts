@@ -1,12 +1,25 @@
 import { Injectable } from '@nestjs/common';
-import type { Account } from '@prisma/client';
+import type { Account, Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../../infra/database/prisma.service';
 
-/** Centraliza as consultas ao cadastro de contas persistido. */
+/** Centraliza a criação e a consulta das contas. */
 @Injectable()
 export class AccountsRepository {
   constructor(private readonly prismaService: PrismaService) {}
+
+  /**
+   * Insere a conta com o hash da senha.
+   *
+   * @param account Identificador, nome, e-mail normalizado e hash da senha.
+   * @throws Propaga falhas de inserção no banco de dados.
+   */
+  async create(account: Prisma.AccountUncheckedCreateInput): Promise<void> {
+    await this.prismaService.account.create({
+      data: account,
+      select: { id: true },
+    });
+  }
 
   /**
    * Busca uma conta pelo e-mail, com a comparação definida no banco.

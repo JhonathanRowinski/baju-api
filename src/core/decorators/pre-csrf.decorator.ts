@@ -4,7 +4,7 @@ import { SetMetadata } from '@nestjs/common';
 export const PRE_CSRF_KEY = 'preCsrf';
 
 /**
- * Seleciona a identidade temporária para validar o CSRF do login.
+ * Seleciona a identidade temporária para validar o CSRF do cadastro e do login.
  *
  * @returns Decorator de método que registra a escolha do contexto no guard.
  */

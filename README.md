@@ -1,6 +1,6 @@
 # Baju API
 
-Backend do Baju em NestJS e TypeScript, com Express, PostgreSQL 17 e Prisma. A API mantém os fluxos de login, renovação e logout consumidos pelo Baju Web.
+Backend do Baju em NestJS e TypeScript, com Express, PostgreSQL 17 e Prisma. A API mantém os fluxos de cadastro, login, renovação e logout consumidos pelo Baju Web.
 
 ## Estrutura
 
@@ -11,7 +11,7 @@ Backend do Baju em NestJS e TypeScript, com Express, PostgreSQL 17 e Prisma. A A
 | `src/infra/auth` | AuthCookieService centraliza os quatro cookies. AuthTokenService gera o JWT, o refresh token e seu hash. |
 | `src/infra/auth/csrf` | CsrfGuard verifica a origem e seleciona o contexto. CsrfService assina e valida o identificador temporário e os tokens CSRF. |
 | `src/infra` | Prisma, hashing de senhas e resolução de informações do cliente, incluindo IP, localização e dispositivo. |
-| `src/modules/accounts` | Consulta de contas usadas na autenticação. |
+| `src/modules/accounts` | Criação e consulta de contas usadas na autenticação. |
 | `src/modules/auth` | AuthController, AuthService, AccessTokenGuard, AuthSessionRepository e limpeza em `tasks/`. |
 | `prisma` | Schema e migrations do PostgreSQL. |
 | `.vscode` | Execução em modo debug. |
@@ -53,6 +53,7 @@ Todas as respostas de autenticação usam `Cache-Control: no-store`. O prefixo d
 | Operação | Sucesso | Rejeição de autenticação |
 | --- | --- | --- |
 | `GET /csrf` | 204, prepara a pré-sessão quando necessário | Pública |
+| `POST /register` com `name`, `email` e `password` | 201, cria a conta sem emitir cookies | 409 se o e-mail já estiver cadastrado |
 | `POST /login` com `email` e `password` | 200, emite os cookies de autenticação e CSRF | 401 `INVALID_CREDENTIALS` |
 | `GET /session` | 204, sessão confirmada pelo guard de acesso | 401 `ACCESS_TOKEN_INVALID` |
 | `POST /refresh` | 200, atualiza as credenciais sem trocar o CSRF | 401 `REFRESH_TOKEN_INVALID` |
@@ -65,7 +66,7 @@ O primeiro `APP_GUARD` confere o JWT e a sessão ativa. Apenas `@Public()` dispe
 O [Signed Double Submit Cookie](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html) usa HMAC-SHA256 com um valor aleatório e o contexto resolvido pelo servidor. A chave `CSRF_SIGNING_KEY` é obrigatória, independente do JWT e compartilhada pelas instâncias da mesma implantação.
 
 1. Em `GET /api/auth/csrf`, o CsrfService consulta o AuthService primeiro pelo access token e só depois pelo refresh token, se necessário. Quando encontra uma sessão ativa ou recuperável, preserva os cookies. Também reutiliza a pré-sessão vigente com CSRF correspondente, sem estender seu prazo. Caso contrário, o AuthController usa o AuthCookieService para emitir `pre_session` HttpOnly com expiração assinada e `XSRF-TOKEN` com o mesmo prazo.
-2. `@PreCsrf()` seleciona a pré-sessão no login. Em caso de sucesso, a API descarta o contexto temporário e substitui o CSRF por um token vinculado ao ID da sessão até o limite absoluto.
+2. `@PreCsrf()` seleciona a pré-sessão no cadastro e no login. O cadastro preserva os cookies. Antes do login, o cliente consulta novamente `GET /api/auth/csrf` para reutilizar ou substituir a pré-sessão. Ao autenticar, a API descarta o contexto temporário e substitui o CSRF por um token vinculado ao ID da sessão até o limite absoluto.
 3. `@RefreshCsrf()` indica ao guard que ele deve localizar a sessão pelo hash do refresh token, mesmo sem JWT. O guard entrega a sessão consultada ao controller. O AuthService só rotaciona o hash depois da verificação CSRF, sem repetir a busca. O identificador e o CSRF permanecem estáveis.
 4. O logout exige acesso e CSRF da mesma sessão. O servidor revoga a sessão e expira os quatro cookies.
 
@@ -73,7 +74,7 @@ O [Signed Double Submit Cookie](https://cheatsheetseries.owasp.org/cheatsheets/C
 
 Abra `/swagger` na origem da API. Use **Try it out** e **Execute** na seguinte ordem.
 
-1. Execute `GET /api/auth/csrf` e depois `POST /api/auth/login` com e-mail e senha. As duas operações dispensam o JWT. O navegador conserva os cookies e o interceptor substitui o exemplo do cabeçalho CSRF pelo valor atual.
+1. Execute `GET /api/auth/csrf` antes de `POST /api/auth/register` para criar uma conta. Para entrar, execute `GET /api/auth/csrf` e depois `POST /api/auth/login` com e-mail e senha. Essas operações dispensam o JWT. O navegador conserva os cookies e o interceptor substitui o exemplo do cabeçalho CSRF pelo valor atual.
 2. Confirme o acesso com `GET /api/auth/session`. O sucesso é indicado pelo status 204.
 3. Execute `POST /api/auth/refresh` com o cookie de renovação e o CSRF da sessão. A operação dispensa o JWT, inclusive quando o acesso expirou.
 4. Use `POST /api/auth/logout` para revogar a sessão. A consulta seguinte deve retornar 401.
@@ -86,9 +87,13 @@ Use HTTPS e mantenha `COOKIE_DOMAIN` vazio para restringir os cookies ao host. `
 
 O cookie `access_token` usa `/api`. Os cookies `refresh_token` e `pre_session` usam `/api/auth` para permitir a consulta de contexto. Esses três cookies são HttpOnly. Somente `XSRF-TOKEN` é legível no caminho `/`. A assinatura da pré-sessão e seu prazo são conferidos no servidor. Falhas de CSRF não disparam recuperação automática.
 
-O login usa o parser nativo do NestJS com Express e a validação global dos dados. O corpo JSON usa o limite padrão do Express de 100 KB. Corpos ausentes ou inválidos podem retornar 400, corpos acima do limite retornam 413 e charsets ou codificações incompatíveis retornam 415.
+O cadastro e o login usam o parser nativo do NestJS com Express e a validação global dos dados. O corpo JSON usa o limite padrão do Express de 100 KB. Corpos ausentes ou inválidos podem retornar 400, corpos acima do limite retornam 413 e charsets ou codificações incompatíveis retornam 415.
 
-O login consulta contas existentes e verifica hashes Argon2id. A migration cria as tabelas `accounts` e `auth_sessions`. Para autenticar, provisione uma conta com o hash gerado pelo `PasswordHasherService`. Contas com hashes de outro formato precisam ser reprovisionadas com Argon2id. As comparações de e-mail ignoram diferenças de caixa e preservam diferenças de acento pela collation ICU definida na migration.
+O cadastro exige nome com pelo menos uma letra e até 100 caracteres, e-mail válido e senha com pelo menos oito caracteres, uma letra maiúscula, uma minúscula, um número e um caractere especial (pontuação ou símbolo). A API remove espaços externos do nome e do e-mail, converte o e-mail para minúsculas e preserva a senha para gerar o hash Argon2id. O índice único de e-mail também protege cadastros simultâneos.
+
+Em bases já populadas, antes de aplicar `20261227081626_add_account_name`, crie a coluna `accounts.name` como `VARCHAR(100)` anulável e preencha cada nome com dados autorizados. A migration exige `NOT NULL` sem atribuir nomes padrão. Em bases vazias, basta aplicar as migrations.
+
+O login consulta contas existentes e verifica hashes Argon2id. Contas com hashes de outro formato precisam ser reprovisionadas com Argon2id. As comparações de e-mail ignoram diferenças de caixa e preservam diferenças de acento pela collation ICU definida na migration.
 
 O valor padrão de `JWT_ISSUER` é `Baju.Api` e o de `JWT_AUDIENCE` é `Baju.Web`. A API usa esses valores na emissão e na validação do access token. Após a troca, um access token com os identificadores anteriores falha na validação. Uma sessão que já esteja ativa pode obter um novo access token pela rota de renovação com um refresh token válido e o CSRF correspondente.
 

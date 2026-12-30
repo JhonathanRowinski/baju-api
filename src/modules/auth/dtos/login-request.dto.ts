@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Expose, Transform } from 'class-transformer';
-import { IsString, Matches } from 'class-validator';
+import { IsEmail, IsString, Matches } from 'class-validator';
+
+import { EMAIL_PATTERN, LOGIN_PASSWORD_PATTERN } from '../../../core/constants/validation-patterns';
 
 /**
  * Aceita variações de maiúsculas e minúsculas nos nomes dos campos do login antes de
@@ -28,11 +30,15 @@ function getCaseInsensitiveValue(body: unknown, name: string): unknown {
  */
 export class LoginRequestDto {
   /** Endereço que identifica a conta após a normalização no login. */
-  @ApiProperty({ description: 'E-mail cadastrado na conta.', example: 'conta@example.com' })
+  @ApiProperty({ description: 'E-mail cadastrado na conta.', example: 'conta@example.com', format: 'email' })
   @Expose()
-  @Transform(({ obj }) => getCaseInsensitiveValue(obj, 'email'))
+  @Transform(({ obj }) => {
+    const email = getCaseInsensitiveValue(obj, 'email');
+    return typeof email === 'string' ? email.trim() : email;
+  })
   @IsString()
-  @Matches(/^[^@\r\n]+@[^@\r\n]+$(?![\s\S])/)
+  @IsEmail({ allow_utf8_local_part: false })
+  @Matches(EMAIL_PATTERN)
   email!: string;
 
   /** Senha apresentada para comparação com o hash da conta. */
@@ -40,6 +46,6 @@ export class LoginRequestDto {
   @Expose()
   @Transform(({ obj }) => getCaseInsensitiveValue(obj, 'password'))
   @IsString()
-  @Matches(/\S/)
+  @Matches(LOGIN_PASSWORD_PATTERN)
   password!: string;
 }

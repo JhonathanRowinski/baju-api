@@ -17,7 +17,7 @@ Antes de escrever ou modificar código, consulte este arquivo e o README, confir
 - Use `config/` para configuração da aplicação, `core/` para mecanismos e contratos transversais, `infra/` para recursos técnicos reutilizáveis e `modules/` para regras e componentes de cada contexto.
 - Mantenha a resolução de IP, geolocalização e dispositivo reunida em `infra/client-info/` com um único `ClientInfoModule`. Exporte apenas o que outros componentes usam, incluindo o serviço de IP consumido pelo bootstrap.
 - Registre o `PasswordHasherService` no `PasswordHasherModule` em `infra/password-hasher/` e importe o módulo nos consumidores. Registre os serviços de autenticação diretamente no `AuthModule`.
-- Mantenha o controller, o AuthService, o AccessTokenGuard e o AuthSessionRepository no contexto `modules/auth/`. O controller prepara a resposta HTTP. O AuthService abre, consulta, renova e revoga sessões. O repository concentra a persistência e a rotação condicional do hash.
+- Mantenha o controller, o AuthService, o AccessTokenGuard e o AuthSessionRepository no contexto `modules/auth/`. O controller prepara a resposta HTTP. O AuthService cadastra contas sem autenticar e abre, consulta, renova e revoga sessões. O repository concentra a persistência e a rotação condicional do hash.
 - Coloque AuthCookieService e AuthTokenService diretamente em `infra/auth/`. Somente o primeiro acessa os cookies do Express e define seu escopo. O segundo gera credenciais, assina o JWT e deriva o hash de renovação. Mantenha AuthToken e AuthTokens no arquivo desse serviço.
 - Em `infra/auth/csrf/`, o CsrfService coordena a inicialização da pré-sessão, gera e verifica assinaturas, interpreta a expiração da pré-sessão e valida o token. O controller usa o AuthCookieService para emitir os cookies temporários quando o CsrfService retorna novos valores. O CsrfGuard verifica a origem, escolhe o contexto e disponibiliza a sessão de renovação ao controller. Mantenha os decorators de seleção de contexto em `core/decorators/`.
 - Preserve consultas com curto-circuito, a validação CSRF anterior à rotação e o reaproveitamento da sessão recuperada. Evite serviços de repasse, dependências circulares e consultas repetidas.
@@ -76,7 +76,7 @@ if (!jwtIssuer.trim() || !jwtAudience.trim()) {
 ## Autenticação global
 
 - Registre o `AccessTokenGuard` uma única vez com `APP_GUARD` no módulo de autenticação. Por padrão, todo endpoint dos controllers exige um access token válido e uma sessão vigente.
-- Use `@Public()` somente nos métodos que dispensam o access token. O decorator dispensa somente o AccessTokenGuard. Mantenha o CsrfGuard global após ele, com @PreCsrf() no login e @RefreshCsrf() na renovação. O refresh continua validando o refresh token e sua sessão.
+- Use `@Public()` somente nos métodos que dispensam o access token. O decorator dispensa somente o AccessTokenGuard. Mantenha o CsrfGuard global após ele, com @PreCsrf() no cadastro e no login e @RefreshCsrf() na renovação. O refresh continua validando o refresh token e sua sessão.
 - Use guards específicos quando houver uma regra de acesso própria do endpoint. A proteção por access token vem do guard global.
 - No OpenAPI, use o requisito global do cookie de access token. Explicite `security: []` em operações sem autenticação e use `@ApiCookieAuth(REFRESH_TOKEN_COOKIE)` nas operações que dependem do cookie de renovação.
 
@@ -626,7 +626,7 @@ O `CsrfGuard` libera as requisições `GET` antes de validar a origem e o token.
 
 Ao revisar descrições, preserve a estrutura existente. Se o DTO já explicar o contrato, dispense exemplos extensos, constantes auxiliares e estruturas adicionais. Quando um exemplo for indispensável, centralize-o fora do controller e preserve os campos e valores nulos do contrato.
 
-Compartilhe documentação quando houver repetição real. Por exemplo, `@ApiCsrf()` reúne o cabeçalho obrigatório e a resposta 403 para login, renovação e logout. Nos métodos que o utilizam, evite repetir esses metadados. Declare uma resposta no nível da classe somente se ela se aplicar a todas as operações do controller. Não crie abstrações para necessidades futuras.
+Compartilhe documentação quando houver repetição real. Por exemplo, `@ApiCsrf()` reúne o cabeçalho obrigatório e a resposta 403 para cadastro, login, renovação e logout. Nos métodos que o utilizam, evite repetir esses metadados. Declare uma resposta no nível da classe somente se ela se aplicar a todas as operações do controller. Não crie abstrações para necessidades futuras.
 
 Confira no OpenAPI gerado os status, os schemas, os cabeçalhos e os requisitos de segurança de cada operação.
 
